@@ -160,10 +160,59 @@ object DownloadRepository {
         saveQueue(context, updated)
     }
 
-    private fun saveQueue(context: Context, items: List<DownloadItem>) {
+        private fun saveQueue(context: Context, items: List<DownloadItem>) {
         runCatching {
             val arr = JSONArray()
             items.forEach { item ->
                 arr.put(JSONObject().apply {
                     put("id", item.id)
-                    put("title", item.
+                    put("title", item.title)
+                    put("folderName", item.folderName)
+                    put("fileName", item.fileName)
+                    put("url", item.url)
+                    put("quality", item.quality)
+                    put("downloadedBytes", item.downloadedBytes)
+                    put("totalBytes", item.totalBytes)
+                    put("status", item.status.name)
+                    put("errorMessage", item.errorMessage ?: "")
+                    put("savedPath", item.savedPath ?: "")
+                })
+            }
+            File(context.filesDir, QUEUE_FILE).writeText(arr.toString())
+        }
+    }
+
+    private fun loadQueue(context: Context): List<DownloadItem> {
+        val file = File(context.filesDir, QUEUE_FILE)
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(file.readText())
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val status = runCatching {
+                        DownloadStatus.valueOf(o.getString("status"))
+                    }.getOrDefault(DownloadStatus.PAUSED)
+                    val normalizedStatus = if (status == DownloadStatus.DOWNLOADING) {
+                        DownloadStatus.PAUSED
+                    } else status
+                    add(
+                        DownloadItem(
+                            id = o.getString("id"),
+                            title = o.getString("title"),
+                            folderName = o.getString("folderName"),
+                            fileName = o.getString("fileName"),
+                            url = o.getString("url"),
+                            quality = o.getString("quality"),
+                            downloadedBytes = o.optLong("downloadedBytes", 0L),
+                            totalBytes = o.optLong("totalBytes", -1L),
+                            status = normalizedStatus,
+                            errorMessage = o.optString("errorMessage").takeIf { it.isNotBlank() },
+                            savedPath = o.optString("savedPath").takeIf { it.isNotBlank() }
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+}
