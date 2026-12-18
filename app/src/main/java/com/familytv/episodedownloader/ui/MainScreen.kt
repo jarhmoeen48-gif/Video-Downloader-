@@ -410,11 +410,68 @@ private fun DownloadItemCard(
                         }
                         "Paused • $sizePart"
                     }
-                    DownloadStatus.COMPLETED -> {
+                                        DownloadStatus.COMPLETED -> {
                         val finalSize = if (item.totalBytes > 0L) item.totalBytes else item.downloadedBytes
                         "Saved (${formatBytes(finalSize)}) • ${item.savedPath ?: item.fileName}"
                     }
                     DownloadStatus.FAILED -> "Failed: ${item.errorMessage ?: "Network error"}"
                 }
 
-             
+                Text(
+                    text = statsLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (item.status == DownloadStatus.FAILED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            } else {
+                val simpleStatus = when (item.status) {
+                    DownloadStatus.QUEUED -> "Queued"
+                    DownloadStatus.DOWNLOADING -> "Downloading ($pct%)"
+                    DownloadStatus.PAUSED -> "Paused ($pct%)"
+                    DownloadStatus.COMPLETED -> "Saved"
+                    DownloadStatus.FAILED -> "Failed"
+                }
+                Text(
+                    text = simpleStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (item.status == DownloadStatus.FAILED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 KB"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format("%.2f GB", gb)
+        mb >= 1.0 -> String.format("%.1f MB", mb)
+        else -> String.format("%.0f KB", kb)
+    }
+}
+
+private fun formatEta(totalBytes: Long, downloadedBytes: Long, speedBytesPerSec: Long): String? {
+    if (totalBytes <= 0L || speedBytesPerSec <= 0L || downloadedBytes >= totalBytes) return null
+    val seconds = ((totalBytes - downloadedBytes) / speedBytesPerSec).coerceAtLeast(1L)
+    val mins = seconds / 60L
+    val secs = seconds % 60L
+    return if (mins >= 60L) {
+        val hrs = mins / 60L
+        val remMins = mins % 60L
+        "${hrs}h ${remMins}m"
+    } else if (mins > 0L) {
+        "${mins}m ${secs}s"
+    } else {
+        "${secs}s"
+    }
+}
